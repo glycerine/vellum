@@ -190,23 +190,38 @@ type unfinishedNodes struct {
 	// same access pattern, and don't track items separately
 	// this means calls get() and pushXYZ() must be paired,
 	// as well as calls put() and popXYZ()
-	cache []builderNodeUnfinished
+	//
+	// It is blocks of them, one more as a key goes deeper than the
+	// ones there, so a long key's nodes are reused as a short one's
+	// are; a block, once made, never moves, the stack pointing into it.
+	cache []*[cacheBlock]builderNodeUnfinished
 
 	builderNodePool *builderNodePool
 }
 
+// cacheBlock is how many unfinished nodes the cache grows by.
+const cacheBlock = 64
+
+// maxCacheBlocks: Reset keeps at most this many blocks (keys of 4 KB),
+// a builder that saw a longer key not holding its nodes for good.
+const maxCacheBlocks = 64
+
 func (u *unfinishedNodes) Reset() {
 	u.stack = u.stack[:0]
-	for i := 0; i < len(u.cache); i++ {
-		u.cache[i] = builderNodeUnfinished{}
+	if len(u.cache) > maxCacheBlocks {
+		clear(u.cache[maxCacheBlocks:])
+		u.cache = u.cache[:maxCacheBlocks]
+	}
+	for _, b := range u.cache {
+		*b = [cacheBlock]builderNodeUnfinished{}
 	}
 	u.pushEmpty(false)
 }
 
 func newUnfinishedNodes(p *builderNodePool) *unfinishedNodes {
 	rv := &unfinishedNodes{
-		stack:           make([]*builderNodeUnfinished, 0, 64),
-		cache:           make([]builderNodeUnfinished, 64),
+		stack:           make([]*builderNodeUnfinished, 0, cacheBlock),
+		cache:           []*[cacheBlock]builderNodeUnfinished{&[cacheBlock]builderNodeUnfinished{}},
 		builderNodePool: p,
 	}
 	rv.pushEmpty(false)
@@ -215,20 +230,20 @@ func newUnfinishedNodes(p *builderNodePool) *unfinishedNodes {
 
 // get new builderNodeUnfinished, reusing cache if possible
 func (u *unfinishedNodes) get() *builderNodeUnfinished {
-	if len(u.stack) < len(u.cache) {
-		return &u.cache[len(u.stack)]
+	i := len(u.stack)
+	for i/cacheBlock >= len(u.cache) {
+		u.cache = append(u.cache, &[cacheBlock]builderNodeUnfinished{})
 	}
-	// full now allocate a new one
-	return &builderNodeUnfinished{}
+	return &u.cache[i/cacheBlock][i%cacheBlock]
 }
 
 // return builderNodeUnfinished, clearing it for reuse
 func (u *unfinishedNodes) put() {
-	if len(u.stack) >= len(u.cache) {
+	i := len(u.stack)
+	if i/cacheBlock >= len(u.cache) {
 		return
-		// do nothing, not part of cache
 	}
-	u.cache[len(u.stack)] = builderNodeUnfinished{}
+	u.cache[i/cacheBlock][i%cacheBlock] = builderNodeUnfinished{}
 }
 
 func (u *unfinishedNodes) findCommonPrefixAndSetOutput(key []byte,

@@ -54,3 +54,49 @@ func TestLongKeysAllocs(t *testing.T) {
 		t.Fatalf("%.1f bytes allocated a key of 600 bytes, want at most 512", per)
 	}
 }
+
+// An FST of long keys, its builder reset between, finds every key.
+func TestLongKeysRoundTrip(t *testing.T) {
+	var buf bytes.Buffer
+	b, err := New(&buf, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for round, n := range []int{5000, 300, 70} {
+		var keys [][]byte
+		for i := range 500 {
+			k := bytes.Repeat([]byte{'a' + byte(i%26)}, n)
+			copy(k[n/2:], fmt.Sprintf("%08d", i))
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool { return bytes.Compare(keys[i], keys[j]) < 0 })
+		buf.Reset()
+		if err := b.Reset(&buf); err != nil {
+			t.Fatal(err)
+		}
+		for i, k := range keys {
+			if err := b.Insert(k, uint64(i+1)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := b.Close(); err != nil {
+			t.Fatal(err)
+		}
+		fst, err := Load(buf.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fst.Len() != len(keys) {
+			t.Fatalf("round %d: %d keys, want %d", round, fst.Len(), len(keys))
+		}
+		for i, k := range keys {
+			v, ok, err := fst.Get(k)
+			if err != nil || !ok || v != uint64(i+1) {
+				t.Fatalf("round %d key %d: %d %v %v", round, i, v, ok, err)
+			}
+		}
+		if _, ok, _ := fst.Get(keys[0][:n-1]); ok {
+			t.Fatalf("round %d: a prefix found", round)
+		}
+	}
+}
