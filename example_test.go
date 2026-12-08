@@ -19,7 +19,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/blevesearch/vellum"
+	"github.com/glycerine/vellum"
 )
 
 func Example() {

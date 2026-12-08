@@ -1,8 +1,5 @@
 # ![vellum](docs/logo.png) vellum
 
-[![Tests](https://github.com/blevesearch/vellum/actions/workflows/tests.yml/badge.svg?branch=master&event=push)](https://github.com/blevesearch/vellum/actions/workflows/tests.yml?query=event%3Apush+branch%3Amaster)
-[![Go Reference](https://pkg.go.dev/badge/github.com/blevesearch/vellum.svg)](https://pkg.go.dev/github.com/blevesearch/vellum)
-[![Go Report Card](https://goreportcard.com/badge/github.com/blevesearch/vellum)](https://goreportcard.com/report/github.com/blevesearch/vellum)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
 A Go library implementing an FST (finite state transducer) capable of:

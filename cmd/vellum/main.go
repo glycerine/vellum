@@ -17,7 +17,7 @@ package main
 import (
 	_ "expvar"
 
-	"github.com/blevesearch/vellum/cmd/vellum/cmd"
+	"github.com/glycerine/vellum/cmd/vellum/cmd"
 )
 
 func main() {

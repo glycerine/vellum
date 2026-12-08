@@ -1,4 +1,4 @@
-module github.com/blevesearch/vellum
+module github.com/glycerine/vellum
 
 go 1.24.0
 
